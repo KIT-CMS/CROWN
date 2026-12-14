@@ -194,7 +194,7 @@ bool matchParticle(
             triggerobject_ids.erase(triggerobject_ids.begin() + idx);
             triggerobject_filterbits.erase(triggerobject_filterbits.begin() +
                                            idx);
-            if (use_l1pt)
+            if (triggerobject_l1pts)
                 triggerobject_l1pts->erase(triggerobject_l1pts->begin() + idx);
             return true;
         }
