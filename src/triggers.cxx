@@ -307,7 +307,7 @@ bool matchParticle(
         }
         bool id = triggerobject_ids[idx] == trigger_particle_id_value;
         bool l1pt = true;
-        if (l1pt >= 0) {
+        if (l1pt_threshold >= 0) {
             l1pt = triggerobject_l1pts[idx] > l1pt_threshold;
         }
 
@@ -1213,8 +1213,9 @@ ROOT::RDF::RNode DoubleObjectFlag(
     const std::string &particle_1, const std::string &particle_2,
     const std::string &triggerobject_pt, const std::string &triggerobject_eta,
     const std::string &triggerobject_phi, const std::string &triggerobject_id,
-    const std::string triggerobject_l1pt,
-    const std::string &triggerobject_filterbit, const float &pt_threshold_1,
+const std::string &triggerobject_filterbit,
+    const std::string &triggerobject_l1pt,
+    const float &pt_threshold_1,
     const float &pt_threshold_2, const float &eta_threshold_1,
     const float &eta_threshold_2, const int &trigger_particle_id_value_1,
     const int &trigger_particle_id_value_2,

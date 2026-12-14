@@ -20,10 +20,10 @@ bool matchParticle(
     const ROOT::Math::PtEtaPhiMVector &particle,
     ROOT::RVec<float> &triggerobject_pts, ROOT::RVec<float> &triggerobject_etas,
     ROOT::RVec<float> &triggerobject_phis, ROOT::RVec<int> &triggerobject_ids,
-    ROOT::RVec<int> &triggerobject_filterbits, ROOT::RVec<float> triggerobject_l1pts,
+    ROOT::RVec<int> &triggerobject_filterbits, ROOT::RVec<float> &triggerobject_l1pts,
     const float &pt_threshold,
     const float &eta_threshold, const int &trigger_particle_id_value,
-    const std::vector<int> &trigger_bit_value, const float l1pt_threshold,
+    const std::vector<int> &trigger_bit_value, const float &l1pt_threshold,
     const float &deltaR_threshold);
 
 namespace experimental {
