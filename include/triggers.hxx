@@ -16,6 +16,16 @@ bool matchParticle(
     const float &eta_threshold, const int &trigger_particle_id_value,
     const std::vector<int> &trigger_bit_value, const float &deltaR_threshold);
 
+bool matchParticle(
+    const ROOT::Math::PtEtaPhiMVector &particle,
+    ROOT::RVec<float> &triggerobject_pts, ROOT::RVec<float> &triggerobject_etas,
+    ROOT::RVec<float> &triggerobject_phis, ROOT::RVec<int> &triggerobject_ids,
+    ROOT::RVec<int> &triggerobject_filterbits, ROOT::RVec<float> triggerobject_l1pts,
+    const float &pt_threshold,
+    const float &eta_threshold, const int &trigger_particle_id_value,
+    const std::vector<int> &trigger_bit_value, const float l1pt_threshold,
+    const float &deltaR_threshold);
+
 namespace experimental {
 ROOT::RDF::RNode
 ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
@@ -67,6 +77,19 @@ ROOT::RDF::RNode DoubleObjectFlag(
     const int &trigger_particle_id_value_2,
     const std::vector<int> &trigger_bit_value_1,
     const std::vector<int> &trigger_bit_value_2, const float &deltaR_threshold);
+ROOT::RDF::RNode DoubleObjectFlag(
+    ROOT::RDF::RNode df, const std::string &outputname,
+    const std::string &particle_1, const std::string &particle_2,
+    const std::string &triggerobject_pt, const std::string &triggerobject_eta,
+    const std::string &triggerobject_phi, const std::string &triggerobject_id,
+    const std::string &triggerobject_filterbit,
+    const std::string &triggerobject_l1pt, const float &pt_threshold_1,
+    const float &pt_threshold_2, const float &eta_threshold_1,
+    const float &eta_threshold_2, const int &trigger_particle_id_value_1,
+    const int &trigger_particle_id_value_2,
+    const std::vector<int> &trigger_bit_value_1,
+    const std::vector<int> &trigger_bit_value_2, const float &l1pt_threshold_1,
+    const float &l1pt_threshold_2, const float &deltaR_threshold);
 
 ROOT::RDF::RNode
 GetPrescaleValues(ROOT::RDF::RNode df,

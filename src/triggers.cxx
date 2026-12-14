@@ -190,6 +190,196 @@ bool matchParticle(
     return false;
 };
 
+/**
+ * @brief This function tries to match an object with a trigger object. An
+ * object is successfully matched, if they overlap within a given \f$\Delta R\f$
+ * cone and the \f$p_T\f$ / \f$|\eta|\f$ thresholds are met. Further, the
+ * trigger object ID and the trigger object filter bit are set to the correct
+ * value.
+ *
+ * For the trigger objects, two additional quantities are stored, the ID of the
+ * particle and some further information on the trigger path encoded in a
+ * bitmap. The trigger object ID is encoded as follows:
+ * @code
+ *   1 = Jet
+ *   2 = MET
+ *   3 = HT
+ *   4 = MHT
+ *   6 = FatJet
+ *   11 = Electron (PixelMatched e/gamma)
+ *   22 = Photon (PixelMatch-vetoed e/gamma)
+ *   13 = Muon
+ *   15 = Tau
+ * @endcode
+ *
+ * A more detailed description about the encoded additional trigger information
+ * can be found in the corresponding NanoAOD producer
+ * [triggerObjects_cff.py](https://github.com/cms-sw/cmssw/blob/master/PhysicsTools/NanoAOD/python/triggerObjects_cff.py)
+ * It is recommended to look in the CMSSW branch that was used to produce the
+ * NanoAOD version you are working with and not the master branch.
+ * As an example, for Run2 (NanoAODv9) for electrons:
+ *
+ * Electrons                           | Value | Bit (value used in the config)
+ * ------------------------------------|-------|-------
+ * ignore matching                     |  -    | -1
+ * no match                            |  0    | -
+ * CaloIdL_TrackIdL_IsoVL              |  1    | 0
+ * 1e (WPTight)                        |  2    | 1
+ * 1e (WPLoose)                        |  4    | 2
+ * OverlapFilter PFTau                 |  8    | 3
+ * 2e                                  |  16   | 4
+ * 1e-1mu                              |  32   | 5
+ * 1e-1tau                             |  64   | 6
+ * 3e                                  |  128  | 7
+ * 2e-1mu                              |  256  | 8
+ * 1e-2mu                              |  512  | 9
+ * 1e (32_L1DoubleEG_AND_L1SingleEGOr) |  1024 | 10
+ *
+ * @param particle Lorentz vector of the object/particle that should be
+ * matched to a trigger object
+ * @param triggerobject_pts vector of trigger object \f$p_T\f$ values
+ * @param triggerobject_etas vector of trigger object \f$\eta\f$ values
+ * @param triggerobject_phis vector of trigger object \f$\phi\f$ values
+ * @param triggerobject_ids vector of trigger object IDs
+ * @param triggerobject_filterbits vector of trigger object filter bits.
+ * Depending on the trigger object ID (e.g. electron, muon, ...), this
+ * bitmap has a different meaning.
+ * @param triggerobject_l1pts vector of level-1 seed \f$p_T\f$ values
+ * @param pt_threshold \f$p_T\f$ threshold value the tested object has to
+ * exceed in order to be considered a match
+ * @param eta_threshold \f$\eta\f$ threshold value the tested object has to
+ * be below in order to be considered a match
+ * @param trigger_particle_id_value trigger object ID value that should be
+ * tested
+ * @param trigger_bit_values list of trigger object filter bit positions that
+ * should be tested. If no bit matching is desired, set this value to -1 or an
+ * empty vector.
+ * @param l1pt_threshold Level-1 seed \f$p_T\f$ threshold value the tested
+ * object has to exceed in order to be considered a match
+ * @param deltaR_threshold maximum \f$\Delta R\f$ value between the trigger
+ * object and the tested object in order to be considered a match
+ *
+ * @return boolean value indicating whether a match was found
+ */
+bool matchParticle(
+    const ROOT::Math::PtEtaPhiMVector &particle, ROOT::RVec<float>
+    &triggerobject_pts, ROOT::RVec<float> &triggerobject_etas,
+    ROOT::RVec<float> &triggerobject_phis, ROOT::RVec<int> &triggerobject_ids,
+    ROOT::RVec<int> &triggerobject_filterbits,
+    ROOT::RVec<float> &triggerobject_l1pts, const float &pt_threshold,
+    const float &eta_threshold, const int &trigger_particle_id_value,
+    const std::vector<int> &trigger_bit_values, const float &l1pt_threshold,
+    const float &deltaR_threshold) {
+    // trigger_particle_id_value == -1: no trigger object matching
+    if (trigger_particle_id_value == -1) {
+        return particle.pt() > pt_threshold &&
+               std::abs(particle.eta()) < eta_threshold;
+    }
+    Logger::get("trigger::matchParticle")->debug("Checking Triggerobjects");
+    Logger::get("trigger::matchParticle")
+        ->debug("Total number of triggerobjects: {}", triggerobject_pts.size());
+
+    for (std::size_t idx = 0; idx < triggerobject_pts.size(); ++idx) {
+        Logger::get("trigger::matchParticle")
+            ->debug("Triggerobject Nr. {}", idx);
+        auto triggerobject = ROOT::Math::RhoEtaPhiVectorF(
+            0, triggerobject_etas[idx], triggerobject_phis[idx]);
+        // We check the deltaR match as well as that the pt and eta of the
+        // triggerobject are above the given thresholds
+        bool deltaR = ROOT::Math::VectorUtil::DeltaR(triggerobject, particle) <
+                      deltaR_threshold;
+        bool pt = particle.pt() > pt_threshold;
+        bool eta = std::abs(particle.eta()) < eta_threshold;
+        // if you don't want to do bit matching here, the trigger_bit_values
+        // has to be set to -1 or an empty vector
+        // otherwise, check if all bits in the vector are set
+        bool bit = true;
+        if (!trigger_bit_values.empty()) {
+            IntBits bits(triggerobject_filterbits[idx]);
+            for (int bit_value : trigger_bit_values) {
+                if (bit_value == -1)
+                    continue;
+                if (!bits.test(bit_value)) {
+                    bit = false;
+                    break;
+                }
+            }
+        }
+        bool id = triggerobject_ids[idx] == trigger_particle_id_value;
+        bool l1pt = true;
+        if (l1pt >= 0) {
+            l1pt = triggerobject_l1pts[idx] > l1pt_threshold;
+        }
+
+        Logger::get("trigger::matchParticle")
+            ->debug("-------------------------------------------------------");
+
+        Logger::get("trigger::matchParticle")
+            ->debug("deltaR_threshold: {}, Check: {}", deltaR_threshold,
+                    deltaR);
+        Logger::get("trigger::matchParticle")
+            ->debug("deltaR value: {}",
+                    ROOT::Math::VectorUtil::DeltaR(triggerobject, particle));
+
+        Logger::get("trigger::matchParticle")
+            ->debug("trigger_particle_id_value: {}, Check: {}",
+                    trigger_particle_id_value, id);
+        Logger::get("trigger::matchParticle")
+            ->debug("id value: {}", triggerobject_ids[idx]);
+        Logger::get("trigger::matchParticle")
+            ->debug("L1 threshold: {}", triggerobject_l1pts[idx]);
+
+        // Format vector of filter bits as string
+        std::string bit_values_str = "[";
+        for (size_t i = 0; i < trigger_bit_values.size(); ++i) {
+            if (i > 0)
+                bit_values_str += ", ";
+            bit_values_str += std::to_string(trigger_bit_values[i]);
+        }
+        bit_values_str += "]";
+        Logger::get("trigger::matchParticle")
+            ->debug("trigger_bit_values: {}, Check: {}", bit_values_str, bit);
+        Logger::get("trigger::matchParticle")
+            ->debug("bit value: {}", IntBits(triggerobject_filterbits[idx]));
+
+        Logger::get("trigger::matchParticle")
+            ->debug("pt_threshold: {}, Check: {}", pt_threshold, pt);
+        Logger::get("trigger::matchParticle")
+            ->debug("pt value (trg): {}, pt value (reco): {}",
+                    triggerobject_pts[idx], particle.pt());
+
+        Logger::get("trigger::matchParticle")
+            ->debug("eta_threshold: {}, Check: {}", eta_threshold, eta);
+        Logger::get("trigger::matchParticle")
+            ->debug("eta (trg) value: {}, eta (reco) value: {}",
+                    triggerobject_etas[idx], std::abs(particle.eta()));
+
+        Logger::get("trigger::matchParticle")
+            ->debug("l1pt_threshold: {}, Check: {}", l1pt_threshold, l1pt);
+        Logger::get("trigger::matchParticle")
+            ->debug("l1pt value (trg): {}, pt value (reco): {}",
+                    triggerobject_l1pts[idx], particle.pt());
+
+        Logger::get("trigger::matchParticle")
+            ->debug("-------------------------------------------------------");
+        if (deltaR && bit && id && pt && eta && l1pt) {
+            // remove the matching object from the object vectors so it cannot
+            // be matched by the next particle as well (if there is one)
+            triggerobject_pts.erase(triggerobject_pts.begin() + idx);
+            triggerobject_etas.erase(triggerobject_etas.begin() + idx);
+            triggerobject_phis.erase(triggerobject_phis.begin() + idx);
+            triggerobject_ids.erase(triggerobject_ids.begin() + idx);
+            triggerobject_filterbits.erase(triggerobject_filterbits.begin() +
+                                           idx);
+            triggerobject_l1pts.erase(triggerobject_l1pts.begin() +
+                                           idx);
+            return true;
+        }
+    }
+    return false;
+};
+
+
 namespace experimental {
 /// One leg of a trigger: the particle column and its matching criteria.
 struct TriggerLeg {
@@ -954,6 +1144,144 @@ ROOT::RDF::RNode DoubleObjectFlag(
                    {particle_1, particle_2, triggerobject_pt, triggerobject_eta,
                     triggerobject_phi, triggerobject_id_column,
                     triggerobject_filterbit_column});
+    return df3;
+}
+
+/**
+ * @brief This function generates a trigger flag based on the trigger object
+ * matching for the selected objects. This relies on the
+ * `trigger::matchParticle` function which does the object to trigger object
+ * matching test.
+ *
+ * @note This function is defined for double object triggers only. For single
+ * object triggers be referred to the `trigger::SingleObjectFlag` functions.
+ *
+ * @warning This function can be considered deprecated and will be removed
+ * in the future. Please use the `trigger::experimental::ObjectFlag` function
+ * instead.
+ *
+ * @param df input dataframe
+ * @param outputname name of the output flag
+ * @param particle_1 name of the column containing the Lorentz vector of the
+ * first object/particle that should be matched to a trigger object
+ * @param particle_2 name of the column containing the Lorentz vector of the
+ * second object/particle that should be matched to a trigger object
+ * @param triggerobject_pt name of the column containing the trigger object
+ * \f$p_T\f$ values
+ * @param triggerobject_eta name of the column containing the trigger object
+ * \f$\eta\f$ values
+ * @param triggerobject_phi name of the column containing the trigger object
+ * \f$\phi\f$ values
+ * @param triggerobject_id name of the column containing the trigger object
+ * IDs
+ * @param triggerobject_filterbit name of the column containing the trigger
+ * object filter bits. Depending on the trigger object ID (e.g. electron,
+ * muon, ...), this bitmap has a different meaning.
+ * @param triggerobject_l1pt name of the column containing the \f$p_T\f$ of the
+ * level-1 trigger seed
+ * @param pt_threshold_1 \f$p_T\f$ threshold value the first tested object
+ * has to exceed in order to be considered a match
+ * @param pt_threshold_2 \f$p_T\f$ threshold value the second tested object
+ * has to exceed in order to be considered a match
+ * @param eta_threshold_1 \f$\eta\f$ threshold value the first tested object
+ * has to be below in order to be considered a match
+ * @param eta_threshold_2 \f$\eta\f$ threshold value the second tested object
+ * has to be below in order to be considered a match
+ * @param trigger_particle_id_value_1 trigger object ID value that should be
+ * tested for the first object
+ * @param trigger_particle_id_value_2 trigger object ID value that should be
+ * tested for the second object
+ * @param l1pt_threshold_1 \f$p_T\f$ threshold value of the level-1 seed of the
+ * first tested object has to exceed in order to be considered a match
+ * @param l1pt_threshold_2 \f$p_T\f$ threshold value of the level-1 seed of the
+ * second tested object has to exceed in order to be considered a match
+ * @param trigger_bit_values_1 list of trigger object filter bit positions that
+ * should be tested for the first object. If no bit matching is desired, set
+ * this value to -1 or an empty vector.
+ * @param trigger_bit_values_2 list of trigger object filter bit positions that
+ * should be tested for the second object. If no bit matching is desired, set
+ * this value to -1 or an empty vector.
+ * @param deltaR_threshold maximum \f$\Delta R\f$ value between the trigger
+ * object and the tested object in order to be considered a match
+ *
+ * @return a new dataframe containing the trigger flag column
+ *
+ * @note this function is used for embedding samples
+ */
+ROOT::RDF::RNode DoubleObjectFlag(
+    ROOT::RDF::RNode df, const std::string &outputname,
+    const std::string &particle_1, const std::string &particle_2,
+    const std::string &triggerobject_pt, const std::string &triggerobject_eta,
+    const std::string &triggerobject_phi, const std::string &triggerobject_id,
+    const std::string triggerobject_l1pt,
+    const std::string &triggerobject_filterbit, const float &pt_threshold_1,
+    const float &pt_threshold_2, const float &eta_threshold_1,
+    const float &eta_threshold_2, const int &trigger_particle_id_value_1,
+    const int &trigger_particle_id_value_2,
+    const std::vector<int> &trigger_bit_values_1,
+    const std::vector<int> &trigger_bit_values_2,
+    const float &l1pt_threshold_1, const float &l1pt_threshold_2,
+    const float &deltaR_threshold) {
+    // In nanoAODv12 the type of trigger object ID was changed to UShort_t
+    // For v9 compatibility a type casting is applied
+    auto [df1, triggerobject_id_column] =
+        utility::Cast<ROOT::RVec<UShort_t>, ROOT::RVec<Int_t>>(
+            df, triggerobject_id + "_v12", "ROOT::VecOps::RVec<UShort_t>",
+            triggerobject_id);
+    // In nanoAODv15 the type of trigger object ID was changed to ULong64_t
+    // For v9 and v12 compatibility a type casting is applied
+    auto [df2, triggerobject_filterbit_column] =
+        utility::Cast<ROOT::RVec<ULong64_t>, ROOT::RVec<Int_t>>(
+            df1, triggerobject_filterbit + "_v15",
+            "ROOT::VecOps::RVec<ULong64_t>", triggerobject_filterbit);
+
+    auto trigger_matching =
+        [pt_threshold_1, pt_threshold_2, eta_threshold_1, eta_threshold_2,
+         trigger_particle_id_value_1, trigger_particle_id_value_2,
+         trigger_bit_values_1, trigger_bit_values_2, l1pt_threshold_1,
+         l1pt_threshold_2, deltaR_threshold](
+                 const ROOT::Math::PtEtaPhiMVector &particle_1,
+                           const ROOT::Math::PtEtaPhiMVector &particle_2,
+                           ROOT::RVec<float> triggerobject_pts,
+                           ROOT::RVec<float> triggerobject_etas,
+                           ROOT::RVec<float> triggerobject_phis,
+                           ROOT::RVec<UShort_t> triggerobject_ids_v12,
+                           ROOT::RVec<ULong64_t> triggerobject_filterbits_v15,
+                           ROOT::RVec<float> triggerobject_l1pts) {
+            auto triggerobject_ids =
+                static_cast<ROOT::RVec<int>>(triggerobject_ids_v12);
+            auto triggerobject_filterbits =
+                static_cast<ROOT::RVec<int>>(triggerobject_filterbits_v15);
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("Checking triggerobject match with particle ....");
+            Logger::get("trigger::DoubleObjectFlag")->debug("First particle");
+            bool match_result_p1 = matchParticle(
+                particle_1, triggerobject_pts, triggerobject_etas,
+                triggerobject_phis, triggerobject_ids, triggerobject_filterbits,
+                triggerobject_l1pts, pt_threshold_1, eta_threshold_1, trigger_particle_id_value_1,
+                trigger_bit_values_1, l1pt_threshold_1, deltaR_threshold);
+            Logger::get("trigger::DoubleObjectFlag")->debug("Second particle");
+            bool match_result_p2 = matchParticle(
+                particle_2, triggerobject_pts, triggerobject_etas,
+                triggerobject_phis, triggerobject_ids, triggerobject_filterbits,
+                triggerobject_l1pts,
+                pt_threshold_2, eta_threshold_2, trigger_particle_id_value_2,
+                trigger_bit_values_2, l1pt_threshold_2, deltaR_threshold);
+            bool result = match_result_p1 & match_result_p2;
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("---> Matching p1: {}", match_result_p1);
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("---> Matching p2: {}", match_result_p2);
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("--->>>> result: {}", result);
+            return result;
+        };
+
+    auto df3 =
+        df2.Define(outputname, trigger_matching,
+                   {particle_1, particle_2, triggerobject_pt, triggerobject_eta,
+                    triggerobject_phi, triggerobject_id_column,
+                    triggerobject_filterbit_column, triggerobject_l1pt});
     return df3;
 }
 
