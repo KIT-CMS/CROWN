@@ -250,6 +250,14 @@ ROOT::RDF::RNode TransverseMass(ROOT::RDF::RNode df,
     auto calculate_mt_tot = [](ROOT::Math::PtEtaPhiMVector &p4_1,
                                ROOT::Math::PtEtaPhiMVector &p4_2,
                                ROOT::Math::PtEtaPhiMVector &p4_met) {
+        // Return default value for undefined input vectors
+        if (
+            p4_1.Pt() < 0.
+            || p4_2.Pt() < 0.
+            || p4_met.Pt() < 0.
+        )
+            return default_float;
+
         const float mt_1 = std::sqrt(
             2 * p4_1.Pt() * p4_met.Pt() *
             (1. - std::cos(ROOT::Math::VectorUtil::DeltaPhi(p4_1, p4_met))));
