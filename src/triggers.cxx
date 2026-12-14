@@ -1320,7 +1320,7 @@ ROOT::RDF::RNode DoubleObjectFlag(
             outputname, trigger_matching,
             {matched_trigger_names[0], particle_1, particle_2, triggerobject_pt,
              triggerobject_eta, triggerobject_phi, triggerobject_id_column,
-             triggerobject_l1pt, triggerobject_filterbit_column});
+            triggerobject_filterbit_column, triggerobject_l1pt});
         return df3;
     }
 }
