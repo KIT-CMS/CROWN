@@ -251,11 +251,7 @@ ROOT::RDF::RNode TransverseMass(ROOT::RDF::RNode df,
                                ROOT::Math::PtEtaPhiMVector &p4_2,
                                ROOT::Math::PtEtaPhiMVector &p4_met) {
         // Return default value for undefined input vectors
-        if (
-            p4_1.Pt() < 0.
-            || p4_2.Pt() < 0.
-            || p4_met.Pt() < 0.
-        )
+        if (p4_1.Pt() < 0. || p4_2.Pt() < 0. || p4_met.Pt() < 0.)
             return default_float;
 
         const float mt_1 = std::sqrt(
