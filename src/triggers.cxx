@@ -1214,7 +1214,7 @@ ROOT::RDF::RNode DoubleObjectFlag(
     const std::string &triggerobject_pt, const std::string &triggerobject_eta,
     const std::string &triggerobject_phi, const std::string &triggerobject_id,
 const std::string &triggerobject_filterbit,
-    const std::string &triggerobject_l1pt,
+    const std::string &triggerobject_l1pt, const std::string &hlt_path,
     const float &pt_threshold_1,
     const float &pt_threshold_2, const float &eta_threshold_1,
     const float &eta_threshold_2, const int &trigger_particle_id_value_1,
@@ -1236,54 +1236,93 @@ const std::string &triggerobject_filterbit,
             df1, triggerobject_filterbit + "_v15",
             "ROOT::VecOps::RVec<ULong64_t>", triggerobject_filterbit);
 
-    auto trigger_matching =
-        [pt_threshold_1, pt_threshold_2, eta_threshold_1, eta_threshold_2,
-         trigger_particle_id_value_1, trigger_particle_id_value_2,
-         trigger_bit_values_1, trigger_bit_values_2, l1pt_threshold_1,
-         l1pt_threshold_2, deltaR_threshold](
-                 const ROOT::Math::PtEtaPhiMVector &particle_1,
-                           const ROOT::Math::PtEtaPhiMVector &particle_2,
-                           ROOT::RVec<float> triggerobject_pts,
-                           ROOT::RVec<float> triggerobject_etas,
-                           ROOT::RVec<float> triggerobject_phis,
-                           ROOT::RVec<UShort_t> triggerobject_ids_v12,
-                           ROOT::RVec<ULong64_t> triggerobject_filterbits_v15,
-                           ROOT::RVec<float> triggerobject_l1pts) {
-            auto triggerobject_ids =
-                static_cast<ROOT::RVec<int>>(triggerobject_ids_v12);
-            auto triggerobject_filterbits =
-                static_cast<ROOT::RVec<int>>(triggerobject_filterbits_v15);
+    auto trigger_matching = [pt_threshold_1, pt_threshold_2, eta_threshold_1,
+                             eta_threshold_2, trigger_particle_id_value_1,
+                             trigger_particle_id_value_2, trigger_bit_values_1,
+                             trigger_bit_values_2, l1pt_threshold_1, l1pt_threshold_2, deltaR_threshold](
+                                bool hlt_path_match,
+                                const ROOT::Math::PtEtaPhiMVector &particle_1,
+                                const ROOT::Math::PtEtaPhiMVector &particle_2,
+                                ROOT::RVec<float> triggerobject_pts,
+                                ROOT::RVec<float> triggerobject_etas,
+                                ROOT::RVec<float> triggerobject_phis,
+                                ROOT::RVec<UShort_t> triggerobject_ids_v12,
+                                ROOT::RVec<ULong64_t>
+                                    triggerobject_filterbits_v15,
+                                ROOT::RVec<float> triggerobject_l1pts) {
+        auto triggerobject_ids =
+            static_cast<ROOT::RVec<int>>(triggerobject_ids_v12);
+        auto triggerobject_filterbits =
+            static_cast<ROOT::RVec<int>>(triggerobject_filterbits_v15);
+
+        bool match_result_p1 = false;
+        bool match_result_p2 = false;
+        if (hlt_path_match) {
             Logger::get("trigger::DoubleObjectFlag")
                 ->debug("Checking triggerobject match with particle ....");
             Logger::get("trigger::DoubleObjectFlag")->debug("First particle");
-            bool match_result_p1 = matchParticle(
+            match_result_p1 = matchParticle(
                 particle_1, triggerobject_pts, triggerobject_etas,
                 triggerobject_phis, triggerobject_ids, triggerobject_filterbits,
-                triggerobject_l1pts, pt_threshold_1, eta_threshold_1, trigger_particle_id_value_1,
-                trigger_bit_values_1, l1pt_threshold_1, deltaR_threshold);
+                triggerobject_l1pts,
+                pt_threshold_1, eta_threshold_1, trigger_particle_id_value_1,
+                trigger_bit_values_1, l1pt_threshold_1, l1pt_threshold_2, deltaR_threshold);
             Logger::get("trigger::DoubleObjectFlag")->debug("Second particle");
-            bool match_result_p2 = matchParticle(
+            match_result_p2 = matchParticle(
                 particle_2, triggerobject_pts, triggerobject_etas,
                 triggerobject_phis, triggerobject_ids, triggerobject_filterbits,
                 triggerobject_l1pts,
                 pt_threshold_2, eta_threshold_2, trigger_particle_id_value_2,
-                trigger_bit_values_2, l1pt_threshold_2, deltaR_threshold);
-            bool result = match_result_p1 & match_result_p2;
-            Logger::get("trigger::DoubleObjectFlag")
-                ->debug("---> Matching p1: {}", match_result_p1);
-            Logger::get("trigger::DoubleObjectFlag")
-                ->debug("---> Matching p2: {}", match_result_p2);
-            Logger::get("trigger::DoubleObjectFlag")
-                ->debug("--->>>> result: {}", result);
-            return result;
-        };
+                trigger_bit_values_2, l1pt_threshold_1, l1pt_threshold_2, deltaR_threshold);
+        }
 
-    auto df3 =
-        df2.Define(outputname, trigger_matching,
-                   {particle_1, particle_2, triggerobject_pt, triggerobject_eta,
-                    triggerobject_phi, triggerobject_id_column,
-                    triggerobject_filterbit_column, triggerobject_l1pt});
-    return df3;
+        bool result = hlt_path_match & match_result_p1 & match_result_p2;
+        Logger::get("trigger::SingleObjectFlag")
+            ->debug("---> HLT Matching: {}", hlt_path_match);
+        Logger::get("trigger::DoubleObjectFlag")
+            ->debug("---> First Object Matching: {}", match_result_p1);
+        Logger::get("trigger::DoubleObjectFlag")
+            ->debug("---> Second Object Matching: {}", match_result_p2);
+        Logger::get("trigger::DoubleObjectFlag")
+            ->debug("--->>>> result: {}", result);
+        return result;
+    };
+    auto available_trigger = df.GetColumnNames();
+    std::vector<std::string> matched_trigger_names;
+    std::regex hlt_path_regex = std::regex(hlt_path);
+    // loop over all available trigger names and check if the HLT path is
+    // matching any of them
+    for (auto &trigger : available_trigger) {
+        if (std::regex_match(trigger, hlt_path_regex)) {
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("Found matching trigger: {}", trigger);
+            Logger::get("trigger::DoubleObjectFlag")
+                ->debug("For HLT path: {}", hlt_path);
+            matched_trigger_names.push_back(trigger);
+        }
+    }
+    // if no matching trigger was found return the initial dataframe
+    if (matched_trigger_names.size() == 0) {
+        Logger::get("trigger::DoubleObjectFlag")
+            ->debug("No matching trigger for {} found, returning false for "
+                    "trigger flag {}",
+                    hlt_path, outputname);
+        auto df3 = df2.Define(outputname, []() { return false; });
+        return df3;
+    } else if (matched_trigger_names.size() > 1) {
+        Logger::get("trigger::DoubleObjectFlag")
+            ->debug(
+                "More than one matching trigger found, not implemented yet");
+        throw std::invalid_argument(
+            "received too many matching trigger paths, not implemented yet");
+    } else {
+        auto df3 = df2.Define(outputname, trigger_matching,
+                              {matched_trigger_names[0], particle_1, particle_2,
+                               triggerobject_pt, triggerobject_eta,
+                               triggerobject_phi, triggerobject_id_column,
+                               triggerobject_filterbit_column});
+        return df3;
+    }
 }
 
 /**

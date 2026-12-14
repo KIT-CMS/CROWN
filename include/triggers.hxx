@@ -82,7 +82,7 @@ ROOT::RDF::RNode DoubleObjectFlag(
     const std::string &particle_1, const std::string &particle_2,
     const std::string &triggerobject_pt, const std::string &triggerobject_eta,
     const std::string &triggerobject_phi, const std::string &triggerobject_id,
-    const std::string &triggerobject_filterbit,
+    const std::string &triggerobject_filterbit, const std::string &hlt_path,
     const std::string &triggerobject_l1pt, const float &pt_threshold_1,
     const float &pt_threshold_2, const float &eta_threshold_1,
     const float &eta_threshold_2, const int &trigger_particle_id_value_1,
