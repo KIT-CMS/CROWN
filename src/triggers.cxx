@@ -85,6 +85,10 @@ namespace trigger {
  * empty vector.
  * @param deltaR_threshold maximum \f$\Delta R\f$ value between the trigger
  * object and the tested object in order to be considered a match
+ * @param triggerobject_l1pts optional trigger object L1 \f$p_T\f$ values,
+ * only used if `l1pt_threshold` is not negative
+ * @param l1pt_threshold minimal L1 \f$p_T\f$ of the matched trigger object,
+ * negative values disable the requirement
  *
  * @return boolean value indicating whether a match was found
  */
@@ -94,7 +98,9 @@ bool matchParticle(
     ROOT::RVec<float> &triggerobject_phis, ROOT::RVec<int> &triggerobject_ids,
     ROOT::RVec<int> &triggerobject_filterbits, const float &pt_threshold,
     const float &eta_threshold, const int &trigger_particle_id_value,
-    const std::vector<int> &trigger_bit_values, const float &deltaR_threshold) {
+    const std::vector<int> &trigger_bit_values, const float &deltaR_threshold,
+    ROOT::RVec<float> *triggerobject_l1pts, const float &l1pt_threshold) {
+    const bool use_l1pt = l1pt_threshold >= 0 && triggerobject_l1pts;
     // trigger_particle_id_value == -1: no trigger object matching
     if (trigger_particle_id_value == -1) {
         return particle.pt() > pt_threshold &&
@@ -131,6 +137,8 @@ bool matchParticle(
             }
         }
         bool id = triggerobject_ids[idx] == trigger_particle_id_value;
+        bool l1pt =
+            !use_l1pt || (*triggerobject_l1pts)[idx] >= l1pt_threshold;
 
         Logger::get("trigger::matchParticle")
             ->debug("-------------------------------------------------------");
@@ -175,7 +183,9 @@ bool matchParticle(
 
         Logger::get("trigger::matchParticle")
             ->debug("-------------------------------------------------------");
-        if (deltaR && bit && id && pt && eta) {
+        Logger::get("trigger::matchParticle")
+            ->debug("l1pt_threshold: {}, Check: {}", l1pt_threshold, l1pt);
+        if (deltaR && bit && id && pt && eta && l1pt) {
             // remove the matching object from the object vectors so it cannot
             // be matched by the next particle as well (if there is one)
             triggerobject_pts.erase(triggerobject_pts.begin() + idx);
@@ -184,6 +194,8 @@ bool matchParticle(
             triggerobject_ids.erase(triggerobject_ids.begin() + idx);
             triggerobject_filterbits.erase(triggerobject_filterbits.begin() +
                                            idx);
+            if (use_l1pt)
+                triggerobject_l1pts->erase(triggerobject_l1pts->begin() + idx);
             return true;
         }
     }
@@ -388,6 +400,7 @@ struct TriggerLeg {
     float eta_threshold;
     int trigger_particle_id_value;
     std::vector<int> trigger_bit_values;
+    float l1pt_threshold;
 };
 
 template <size_t I> using LegVector = ROOT::Math::PtEtaPhiMVector;
@@ -401,7 +414,8 @@ bool MatchLegs(const std::array<TriggerLeg, N> &legs, const float &deltaR,
                ROOT::RVec<float> triggerobject_etas,
                ROOT::RVec<float> triggerobject_phis,
                const ROOT::RVec<UShort_t> &triggerobject_ids_v12,
-               const ROOT::RVec<ULong64_t> &triggerobject_filterbits_v15) {
+               const ROOT::RVec<ULong64_t> &triggerobject_filterbits_v15,
+               ROOT::RVec<float> triggerobject_l1pts) {
     auto triggerobject_ids =
         static_cast<ROOT::RVec<int>>(triggerobject_ids_v12);
     auto triggerobject_filterbits =
@@ -411,7 +425,8 @@ bool MatchLegs(const std::array<TriggerLeg, N> &legs, const float &deltaR,
             p4s[i], triggerobject_pts, triggerobject_etas, triggerobject_phis,
             triggerobject_ids, triggerobject_filterbits, legs[i].pt_threshold,
             legs[i].eta_threshold, legs[i].trigger_particle_id_value,
-            legs[i].trigger_bit_values, deltaR);
+            legs[i].trigger_bit_values, deltaR, &triggerobject_l1pts,
+            legs[i].l1pt_threshold);
         Logger::get("trigger::experimental::ObjectFlag")
             ->debug("---> Leg {} matching: {}", i + 1, matched);
         if (!matched) {
@@ -439,11 +454,12 @@ struct LegMatcher<N, std::index_sequence<Is...>> {
                     ROOT::RVec<float> triggerobject_etas,
                     ROOT::RVec<float> triggerobject_phis,
                     ROOT::RVec<UShort_t> triggerobject_ids_v12,
-                    ROOT::RVec<ULong64_t> triggerobject_filterbits_v15) const {
+                    ROOT::RVec<ULong64_t> triggerobject_filterbits_v15,
+                    ROOT::RVec<float> triggerobject_l1pts) const {
         return MatchLegs<N>(legs, deltaR_threshold, {particles...},
                             triggerobject_pts, triggerobject_etas,
                             triggerobject_phis, triggerobject_ids_v12,
-                            triggerobject_filterbits_v15);
+                            triggerobject_filterbits_v15, triggerobject_l1pts);
     }
 };
 
@@ -458,13 +474,14 @@ struct HltLegMatcher<N, std::index_sequence<Is...>> {
                     ROOT::RVec<float> triggerobject_etas,
                     ROOT::RVec<float> triggerobject_phis,
                     ROOT::RVec<UShort_t> triggerobject_ids_v12,
-                    ROOT::RVec<ULong64_t> triggerobject_filterbits_v15) const {
+                    ROOT::RVec<ULong64_t> triggerobject_filterbits_v15,
+                    ROOT::RVec<float> triggerobject_l1pts) const {
         Logger::get("trigger::experimental::ObjectFlag")
             ->debug("---> HLT matching: {}", hlt_path_match);
         return hlt_path_match &&
                matcher(particles..., triggerobject_pts, triggerobject_etas,
                        triggerobject_phis, triggerobject_ids_v12,
-                       triggerobject_filterbits_v15);
+                       triggerobject_filterbits_v15, triggerobject_l1pts);
     }
 };
 
@@ -474,6 +491,7 @@ ROOT::RDF::RNode ObjectFlagImpl(
     const std::string &triggerobject_pt, const std::string &triggerobject_eta,
     const std::string &triggerobject_phi, const std::string &triggerobject_id,
     const std::string &triggerobject_filterbit,
+    const std::string &triggerobject_l1pt,
     const std::array<TriggerLeg, N> &legs, const std::string &hlt_path,
     const float &deltaR_threshold) {
     // In nanoAODv12 the type of trigger object ID was changed to UShort_t
@@ -521,7 +539,8 @@ ROOT::RDF::RNode ObjectFlagImpl(
     }
     columns.insert(columns.end(),
                    {triggerobject_pt, triggerobject_eta, triggerobject_phi,
-                    triggerobject_id_column, triggerobject_filterbit_column});
+                    triggerobject_id_column, triggerobject_filterbit_column,
+                    triggerobject_l1pt});
 
     LegMatcher<N> matcher{legs, deltaR_threshold};
     if (hlt_path.empty()) {
@@ -540,7 +559,8 @@ ROOT::RDF::RNode ObjectFlagImpl(
  * @param outputname name of the output flag
  * @param inputs names of the input columns: first the Lorentz vector columns
  * of the N particles to be matched (N = 1, 2, 3 or 4), followed by the trigger
- * object \f$p_T\f$, \f$\eta\f$, \f$\phi\f$, ID and filter bit columns
+ * object \f$p_T\f$, \f$\eta\f$, \f$\phi\f$, ID and filter bit columns and,
+ * if `l1pt_thresholds` is given, the trigger object L1 \f$p_T\f$ column
  * @param hlt_path HLT path (can be a valid regex) that has to fire. If empty,
  * only the object matching is evaluated. If no column matches the regex, the
  * flag is false for all entries; more than one match throws.
@@ -554,6 +574,8 @@ ROOT::RDF::RNode ObjectFlagImpl(
  * vector.
  * @param deltaR_threshold maximum \f$\Delta R\f$ between trigger object and
  * tested object
+ * @param l1pt_thresholds optional per-leg minimal L1 \f$p_T\f$ of the matched
+ * trigger object, negative values disable the requirement for that leg
  *
  * @return a new dataframe containing the trigger flag column
  */
@@ -564,16 +586,18 @@ ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
            const std::vector<float> &eta_thresholds,
            const std::vector<int> &trigger_particle_id_values,
            const std::vector<std::vector<int>> &trigger_bit_values,
-           const float &deltaR_threshold) {
-    constexpr size_t n_triggerobject_columns = 5;
+           const float &deltaR_threshold,
+           const std::vector<float> &l1pt_thresholds) {
+    const size_t n_triggerobject_columns = l1pt_thresholds.empty() ? 5 : 6;
     if (inputs.size() <= n_triggerobject_columns) {
         throw std::invalid_argument("ObjectFlag: expected at least one "
-                                    "particle plus 5 trigger object columns");
+                                    "particle plus the trigger object columns");
     }
     const size_t n_legs = inputs.size() - n_triggerobject_columns;
     if (pt_thresholds.size() != n_legs || eta_thresholds.size() != n_legs ||
         trigger_particle_id_values.size() != n_legs ||
-        trigger_bit_values.size() != n_legs) {
+        trigger_bit_values.size() != n_legs ||
+        (!l1pt_thresholds.empty() && l1pt_thresholds.size() != n_legs)) {
         throw std::invalid_argument(
             "ObjectFlag: per-leg parameters do not match the number of legs");
     }
@@ -581,7 +605,8 @@ ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
         std::array<TriggerLeg, N> legs;
         for (size_t i = 0; i < N; ++i) {
             legs[i] = {inputs[i], pt_thresholds[i], eta_thresholds[i],
-                       trigger_particle_id_values[i], trigger_bit_values[i]};
+                       trigger_particle_id_values[i], trigger_bit_values[i],
+                       l1pt_thresholds.empty() ? -1.f : l1pt_thresholds[i]};
         }
         return legs;
     };
@@ -590,22 +615,24 @@ ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
     const auto &phi = inputs[n_legs + 2];
     const auto &id = inputs[n_legs + 3];
     const auto &filterbit = inputs[n_legs + 4];
+    // without L1 requirement the pt column is passed as an unused placeholder
+    const auto &l1pt = l1pt_thresholds.empty() ? pt : inputs[n_legs + 5];
     switch (n_legs) {
     case 1:
         return ObjectFlagImpl<1>(df, outputname, pt, eta, phi, id, filterbit,
-                                 make_legs.operator()<1>(), hlt_path,
+                                 l1pt, make_legs.operator()<1>(), hlt_path,
                                  deltaR_threshold);
     case 2:
         return ObjectFlagImpl<2>(df, outputname, pt, eta, phi, id, filterbit,
-                                 make_legs.operator()<2>(), hlt_path,
+                                 l1pt, make_legs.operator()<2>(), hlt_path,
                                  deltaR_threshold);
     case 3:
         return ObjectFlagImpl<3>(df, outputname, pt, eta, phi, id, filterbit,
-                                 make_legs.operator()<3>(), hlt_path,
+                                 l1pt, make_legs.operator()<3>(), hlt_path,
                                  deltaR_threshold);
     case 4:
         return ObjectFlagImpl<4>(df, outputname, pt, eta, phi, id, filterbit,
-                                 make_legs.operator()<4>(), hlt_path,
+                                 l1pt, make_legs.operator()<4>(), hlt_path,
                                  deltaR_threshold);
     default:
         throw std::invalid_argument("ObjectFlag: only 1 to 4 legs supported");

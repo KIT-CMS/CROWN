@@ -14,7 +14,9 @@ bool matchParticle(
     ROOT::RVec<float> &triggerobject_phis, ROOT::RVec<int> &triggerobject_ids,
     ROOT::RVec<int> &triggerobject_filterbits, const float &pt_threshold,
     const float &eta_threshold, const int &trigger_particle_id_value,
-    const std::vector<int> &trigger_bit_value, const float &deltaR_threshold);
+    const std::vector<int> &trigger_bit_value, const float &deltaR_threshold,
+    ROOT::RVec<float> *triggerobject_l1pts = nullptr,
+    const float &l1pt_threshold = -1.f);
 
 bool matchParticle(const ROOT::Math::PtEtaPhiMVector &particle,
                    ROOT::RVec<float> &triggerobject_pts,
@@ -36,7 +38,8 @@ ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
            const std::vector<float> &eta_thresholds,
            const std::vector<int> &trigger_particle_id_values,
            const std::vector<std::vector<int>> &trigger_bit_values,
-           const float &deltaR_threshold);
+           const float &deltaR_threshold,
+           const std::vector<float> &l1pt_thresholds = {});
 } // end namespace experimental
 
 ROOT::RDF::RNode SingleObjectFlag(
