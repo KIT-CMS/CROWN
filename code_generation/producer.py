@@ -1240,7 +1240,11 @@ class SwitchProducer:
             return obj
 
         # a version without its own variant uses the default of the era
-        target_version = version if version and hasattr(obj, version) else ERA_NANOAOD_VERSION_DEFAULTS.get(era)
+        target_version = (
+            version
+            if version and hasattr(obj, version)
+            else ERA_NANOAOD_VERSION_DEFAULTS.get(era)
+        )
         if target_version and hasattr(obj, target_version):
             return getattr(obj, target_version)
 
