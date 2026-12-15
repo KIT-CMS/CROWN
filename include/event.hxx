@@ -528,23 +528,6 @@ Power(ROOT::RDF::RNode df, const std::string &outputname,
 }
 
 /**
- * @brief This function creates a new column with a copy of a quantity.
- *
- * @tparam T type of the quantity column
- * @param df input dataframe
- * @param outputname name of the new column
- * @param quantity name of the quantity column
- *
- * @return a dataframe with the new column of type `T`
- */
-template <typename T>
-inline ROOT::RDF::RNode Copy(ROOT::RDF::RNode df, const std::string &outputname,
-                             const std::string &quantity) {
-    return df.Define(outputname, [](const T &value) { return value; },
-                     {quantity});
-}
-
-/**
  * @brief This function creates the fake factor weight of the fully hadronic
  * anti-isolated region, where exactly one of the two taus fails the
  * isolation: `0.5 * (ff_1 * [id_1 == 0] + ff_2 * [id_2 == 0])`, i.e. half of
