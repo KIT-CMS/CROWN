@@ -137,8 +137,7 @@ bool matchParticle(
             }
         }
         bool id = triggerobject_ids[idx] == trigger_particle_id_value;
-        bool l1pt =
-            !use_l1pt || (*triggerobject_l1pts)[idx] >= l1pt_threshold;
+        bool l1pt = !use_l1pt || (*triggerobject_l1pts)[idx] >= l1pt_threshold;
 
         Logger::get("trigger::matchParticle")
             ->debug("-------------------------------------------------------");
@@ -266,8 +265,8 @@ bool matchParticle(
  * @param trigger_bit_values list of trigger object filter bit positions that
  * should be tested. If no bit matching is desired, set this value to -1 or an
  * empty vector.
- * @param l1pt_threshold Level-1 seed \f$p_T\f$ threshold value the tested
- * object has to exceed in order to be considered a match
+ * @param l1pt_threshold minimal Level-1 seed \f$p_T\f$ of the matched trigger
+ * object, negative values disable the requirement
  * @param deltaR_threshold maximum \f$\Delta R\f$ value between the trigger
  * object and the tested object in order to be considered a match
  *
@@ -322,7 +321,7 @@ bool matchParticle(const ROOT::Math::PtEtaPhiMVector &particle,
         bool id = triggerobject_ids[idx] == trigger_particle_id_value;
         bool l1pt = true;
         if (l1pt_threshold >= 0) {
-            l1pt = triggerobject_l1pts[idx] > l1pt_threshold;
+            l1pt = triggerobject_l1pts[idx] >= l1pt_threshold;
         }
 
         Logger::get("trigger::matchParticle")
@@ -604,8 +603,11 @@ ObjectFlag(ROOT::RDF::RNode df, const std::string &outputname,
     auto make_legs = [&]<size_t N>() {
         std::array<TriggerLeg, N> legs;
         for (size_t i = 0; i < N; ++i) {
-            legs[i] = {inputs[i], pt_thresholds[i], eta_thresholds[i],
-                       trigger_particle_id_values[i], trigger_bit_values[i],
+            legs[i] = {inputs[i],
+                       pt_thresholds[i],
+                       eta_thresholds[i],
+                       trigger_particle_id_values[i],
+                       trigger_bit_values[i],
                        l1pt_thresholds.empty() ? -1.f : l1pt_thresholds[i]};
         }
         return legs;
@@ -1206,6 +1208,8 @@ ROOT::RDF::RNode DoubleObjectFlag(
  * muon, ...), this bitmap has a different meaning.
  * @param triggerobject_l1pt name of the column containing the \f$p_T\f$ of the
  * level-1 trigger seed
+ * @param hlt_path name of the column containing the HLT path to be checked,
+ * this can be a valid regex.
  * @param pt_threshold_1 \f$p_T\f$ threshold value the first tested object
  * has to exceed in order to be considered a match
  * @param pt_threshold_2 \f$p_T\f$ threshold value the second tested object
@@ -1218,10 +1222,10 @@ ROOT::RDF::RNode DoubleObjectFlag(
  * tested for the first object
  * @param trigger_particle_id_value_2 trigger object ID value that should be
  * tested for the second object
- * @param l1pt_threshold_1 \f$p_T\f$ threshold value of the level-1 seed of the
- * first tested object has to exceed in order to be considered a match
- * @param l1pt_threshold_2 \f$p_T\f$ threshold value of the level-1 seed of the
- * second tested object has to exceed in order to be considered a match
+ * @param l1pt_threshold_1 minimal \f$p_T\f$ of the level-1 seed matched to the
+ * first tested object, negative values disable the requirement
+ * @param l1pt_threshold_2 minimal \f$p_T\f$ of the level-1 seed matched to the
+ * second tested object, negative values disable the requirement
  * @param trigger_bit_values_1 list of trigger object filter bit positions that
  * should be tested for the first object. If no bit matching is desired, set
  * this value to -1 or an empty vector.
