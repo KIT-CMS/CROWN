@@ -650,6 +650,9 @@ ROOT::RDF::RNode HashSplitWeight(ROOT::RDF::RNode df,
                                  const std::string &outputname,
                                  const double &u_min, const double &u_max);
 
+const nlohmann::json &
+LoadSampleInfo(correctionManager::CorrectionManager &correction_manager);
+
 /**
  * @brief This function creates a new column with the sign of an existing
  * `quantity` column: `-1` for negative values and `+1` otherwise (including

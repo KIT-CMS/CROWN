@@ -2,7 +2,9 @@
 #include <TRandom3.h>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <event.hxx>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <openssl/sha.h>
 #include <stdexcept>
@@ -183,6 +185,34 @@ ROOT::RDF::RNode HashSplitWeight(ROOT::RDF::RNode df,
     // Calculate the weight
     float w = static_cast<float>(1.0 / (u_max - u_min));
     return df.Define(outputname, [w]() { return w; });
+}
+
+/**
+ * @brief This function returns the sample information of the processed
+ * sample, i.e. its entry of the sample database (e.g. `nick`, `xsec`,
+ * `nevents`, `generator_weight` and optional analysis-specific fields), read
+ * from the JSON file given by the `CROWN_SAMPLE_INFO` environment variable
+ * (written by KingMaker for every job).
+ *
+ * @param correction_manager correction manager responsible for loading and
+ * caching the JSON file
+ *
+ * @return the sample information as a JSON object
+ *
+ * @throws std::runtime_error if `CROWN_SAMPLE_INFO` is not set or the file
+ * cannot be opened
+ */
+const nlohmann::json &
+LoadSampleInfo(correctionManager::CorrectionManager &correction_manager) {
+    const std::string logger_name = "event::quantity::LoadSampleInfo";
+    const char *path = std::getenv("CROWN_SAMPLE_INFO");
+    if (path == nullptr || !std::ifstream(path).good()) {
+        const std::string msg =
+            "CROWN_SAMPLE_INFO is not set or its file cannot be opened";
+        Logger::get(logger_name)->critical(msg);
+        throw std::runtime_error(msg);
+    }
+    return *correction_manager.loadjson(path);
 }
 } // end namespace quantity
 
