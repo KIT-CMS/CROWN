@@ -16,15 +16,15 @@ _nanoAOD_TrigObj_vars = [
 ]
 
 with defaults(
-    call="""trigger::SingleObjectFlag(
+    call="""trigger::ObjectFlag(
         {df},
         {output},
-        {input},
+        {input_vec},
         "{hlt_path}",
-        {ptcut},
-        {etacut},
-        {trigger_particle_id},
-        {vec_open}{filterbit}{vec_close},
+        {vec_open}{ptcut}{vec_close},
+        {vec_open}{etacut}{vec_close},
+        {vec_open}{trigger_particle_id}{vec_close},
+        {vec_open}{vec_open}{filterbit}{vec_close}{vec_close},
         {max_deltaR_triggermatch})
     """,
     output="flagname",
@@ -65,19 +65,15 @@ with defaults(
         vec_config="singlemoun_trigger",
     )
 with defaults(
-    call="""trigger::DoubleObjectFlag(
+    call="""trigger::ObjectFlag(
         {df},
         {output},
-        {input},
+        {input_vec},
         "{hlt_path}",
-        {p1_ptcut},
-        {p2_ptcut},
-        {p1_etacut},
-        {p2_etacut},
-        {p1_trigger_particle_id},
-        {p2_trigger_particle_id},
-        {vec_open}{p1_filterbit}{vec_close},
-        {vec_open}{p2_filterbit}{vec_close},
+        {vec_open}{p1_ptcut}, {p2_ptcut}{vec_close},
+        {vec_open}{p1_etacut}, {p2_etacut}{vec_close},
+        {vec_open}{p1_trigger_particle_id}, {p2_trigger_particle_id}{vec_close},
+        {vec_open}{vec_open}{p1_filterbit}{vec_close}, {vec_open}{p2_filterbit}{vec_close}{vec_close},
         {max_deltaR_triggermatch})
     """,
     output="flagname",
