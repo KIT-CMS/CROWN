@@ -1,12 +1,10 @@
-#ifndef GUARD_ELECTRONS_H
-#define GUARD_ELECTRONS_H
-
-#include "../include/utility/CorrectionManager.hxx"
-#include "../include/utility/Logger.hxx"
-#include "ROOT/RDataFrame.hxx"
-#include "ROOT/RVec.hxx"
-#include "TRandom3.h"
-#include "correction.h"
+#include <ROOT/RDataFrame.hxx>
+#include <ROOT/RVec.hxx>
+#include <TRandom3.h>
+#include <correction.h>
+#include <electrons.hxx>
+#include <utility/CorrectionManager.hxx>
+#include <utility/Logger.hxx>
 
 namespace physicsobject {
 namespace electron {
@@ -548,15 +546,19 @@ ROOT::RDF::RNode Reco(ROOT::RDF::RNode df,
             if (std::stoi(era.substr(0, 4)) <= 2018) {
                 if (pt >= 20.0) {
                     reco_name = "RecoAbove20";
-                } else {
+                } else if (pt >= 0.0 && pt < 20.0) {
                     reco_name = "RecoBelow20";
                 }
+                // reco_name stays empty for pt < 0 -> no SF evaluation
             } else {
-                if (pt >= 20.0 && pt < 75.) {
-                    reco_name = "Reco20to75";
-                } else if (pt >= 75.) {
+                if (pt >= 75.) {
                     reco_name = "RecoAbove75";
+                } else if (pt >= 20.0 && pt < 75.0) {
+                    reco_name = "Reco20to75";
+                } else if (pt >= 0.0 && pt < 20.0) {
+                    reco_name = "RecoBelow20";
                 }
+                // reco_name stays empty for pt < 0 -> no SF evaluation
             }
             Logger::get(logger_name)->debug("Reco name - {}", reco_name);
 
@@ -676,4 +678,3 @@ Trigger(ROOT::RDF::RNode df,
 } // end namespace scalefactor
 } // end namespace electron
 } // end namespace physicsobject
-#endif /* GUARD_ELECTRONS_H */

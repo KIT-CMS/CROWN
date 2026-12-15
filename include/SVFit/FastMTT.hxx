@@ -1,10 +1,9 @@
-#ifndef FastMTT_FastMTT_H
-#define FastMTT_FastMTT_H
+#pragma once
 
-#include "Math/LorentzVector.h"
-#include "TBenchmark.h"
-#include "TMatrixD.h"
+#include <Math/LorentzVector.h>
 #include <Math/Vector4D.h>
+#include <TBenchmark.h>
+#include <TMatrixD.h>
 #include <bitset>
 #include <string>
 #include <tuple>
@@ -56,8 +55,7 @@ class Likelihood {
 
     double ptLikelihood(const double &pTTauTau, int type) const;
 
-    double metTF(const LorentzVector &metP4, const LorentzVector &nuP4,
-                 const TMatrixD &covMET) const;
+    double metTF(const LorentzVector &metP4, const LorentzVector &nuP4) const;
 
   private:
     LorentzVector leg1P4, leg2P4;
@@ -66,6 +64,9 @@ class Likelihood {
     TMatrixD covMET;
 
     double mVis, mVisLeg1, mVisLeg2;
+
+    // MET covariance inverse, constant over the scan
+    double invCovMETxx, invCovMETxy, invCovMETyx, invCovMETyy, covDet, constMET;
 
     int leg1DecayType, leg2DecayType;
     int leg1DecayMode, leg2DecayMode;
@@ -132,5 +133,3 @@ class FastMTT {
 
     int verbosity;
 };
-
-#endif
